@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mıknatıs Sudoku</title>
+<meta name="claude:search" content="Mıknatıs Sudoku, kapalı kutulardaki N kutbu, S kutbu, demir, bakır ve alüminyumu test araçlarıyla ve sudoku mantığıyla bulmaya dayalı bir bulmaca oyunu. Oyuncu mıknatıs, demir çivi ve terazi ile kareleri test eder, tespit taşlarını yerleştirir ve bilgisayarın test sayısına (par) yaklaşmaya çalışır. 4x4 ve bölgeli 5x5 tablalar, üç zorluk, puan ve yıldız var.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: meraklı, oyunbaz bir fen laboratuvarı; çocuk için net, öğretmen için ciddi
+   IDEA: laboratuvar masasında kapaklı kutularla dolu bir deney tablası
+   PICTURE: tabla kendisi; kalın çizgili bölgeler, kapaklar, renkli tespit taşları
+   COLOUR and TYPE: beyaz zemin, grafit tabla, mıknatıs kırmızısı/mavisi, bakır vurgu; Rubik
+   LAYOUT: üstte kısa başlık, tabla + araç tezgâhı yan yana, altta kurallar; dar ekranda alt alta */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15181b);--ink:light-dark(#16191c,#eef0f2);--mut:light-dark(#5d656d,#9aa3ab);
+--tray:light-dark(#2b3034,#0b0d0f);--lid:light-dark(#e9ecef,#2a3036);--lid2:light-dark(#dde1e5,#323940);--line:light-dark(#d5d9de,#333a41);
+--card:light-dark(#f4f6f8,#1d2125);--cu:#c06a2c;--ok:#1d8a4e;--bad:#c62a2a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 18px;max-width:68ch}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:500}
+.btn{border:0;border-radius:12px;font:inherit;font-weight:500;min-height:44px;padding:0 18px;cursor:pointer;background:var(--cu);color:#fff}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
+.trayw{background:var(--tray);border-radius:22px;padding:clamp(10px,2vw,20px);box-shadow:0 18px 40px -20px #000a}
+.board{display:grid;gap:0;aspect-ratio:1;max-width:620px;margin:0 auto;border-radius:10px;overflow:hidden}
+.cell{position:relative;border:solid #0b0d0f;background:linear-gradient(160deg,var(--lid),var(--lid2));color:var(--ink);cursor:pointer;padding:0;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.cell:hover{filter:brightness(1.05)}
+.cell.given{cursor:default;background:light-dark(#cfd5da,#3a424a)}
+.disc{width:58%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:clamp(14px,3.4vw,26px);box-shadow:inset 0 -5px 0 #0003,inset 0 3px 0 #fff4,0 3px 6px #0004}
+.disc.Al{color:#1c2329}
+.given .disc{outline:3px solid #fff8;outline-offset:-3px}
+.chips{position:absolute;left:3px;right:3px;bottom:3px;display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.chip{font-size:11px;line-height:1;padding:3px 4px;border-radius:5px;background:#16191cd0;color:#fff;white-space:nowrap}
+.mark{position:absolute;top:3px;right:5px;font-size:12px;font-weight:700}
+.cell.right{box-shadow:inset 0 0 0 4px var(--ok)}.cell.wrong{box-shadow:inset 0 0 0 4px var(--bad)}
+.side{display:grid;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.box h3{margin:0 0 10px;font-size:15px;color:var(--mut);font-weight:500}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.pick{display:flex;align-items:center;gap:8px;min-height:48px;border:2px solid transparent;border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:4px 8px;cursor:pointer;text-align:left}
+.pick[aria-pressed=true]{border-color:var(--cu);background:light-dark(#fbeee4,#3a2a1e)}
+.pick .disc{width:30px;font-size:13px;flex:none;box-shadow:inset 0 -3px 0 #0003}
+.pick svg{width:30px;height:30px;flex:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats b{display:block;font-size:28px;line-height:1.1}
+.stats span{font-size:13px;color:var(--mut)}
+.msg{min-height:3.2em;font-size:15px;margin:10px 0 0}
+.res{font-size:15px}.res table{width:100%;border-collapse:collapse}.res td{padding:3px 0}.res td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.stars{font-size:30px;letter-spacing:4px;color:#e0a400}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;border-top:1px solid var(--line)}
+table.t{border-collapse:collapse;width:100%;font-size:15px}
+.t th,.t td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.t td.h{font-weight:700}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.chip{font-size:9px;padding:2px 3px}.mark{font-size:10px}}
+@media(prefers-reduced-motion:no-preference){.cell.pop{animation:pop .35s ease}@keyframes pop{40%{transform:scale(.92)}}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>Mıknatıs Sudoku</h1>
+  <p class="sub">Kapalı kutularda mıknatısın N kutbu, S kutbu, demir ve bakır var; 5x5'te alüminyum da girer. Her satırda, her sütunda ve kalın çizgili her bölgede her malzeme bir kez bulunur. Araçlarla test et, gerisini mantıkla çıkar. Her test 10 puan götürür.</p>
+  <div class="top">
+    <div class="seg" id="szSeg"><button data-v="4">4x4</button><button data-v="5">5x5</button></div>
+    <div class="seg" id="lvSeg"><button data-v="kolay">Kolay</button><button data-v="orta">Orta</button><button data-v="zor">Zor</button></div>
+    <button class="btn alt" id="newB">Yeni bulmaca</button>
+  </div>
+  <div class="game">
+    <div class="trayw"><div class="board" id="board"></div></div>
+    <div class="side">
+      <div class="box"><h3>Test araçları (her kullanım −10)</h3><div class="pal" id="tools"></div></div>
+      <div class="box"><h3>Tespit taşları (ücretsiz)</h3><div class="pal" id="pieces"></div></div>
+      <div class="box">
+        <div class="stats"><div><b id="sT">0</b><span>test</span></div><div><b id="sP">–</b><span>par</span></div><div><b id="sS">0</b><span>puan</span></div></div>
+        <p class="msg" id="msg" aria-live="polite"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="endB">Bitir ve puanla</button></div>
+        <div class="res" id="res"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band rules">
+  <div>
+    <h2>Nasıl oynanır?</h2>
+    <ol style="padding-left:20px;margin:0">
+      <li>Tablayı ve zorluğu seç. Gri kareler açık ipucudur.</li>
+      <li>Önce düşün: sudoku kuralıyla kesin bilinen kareye taşını hemen koy, test etme.</li>
+      <li>Emin olamadığın karede bir araç seç ve kareye tıkla. Sonuç karenin altında yazar; her test 10 puan götürür.</li>
+      <li>Sonucu kurallarla birleştir ve tespit taşını koy. Taş koymak ve değiştirmek ücretsizdir.</li>
+      <li>Bitince "Bitir ve puanla"ya bas. Az testle hepsini doğru bulan kazanır.</li>
+    </ol>
+    <p class="note">Kâğıt kalem sürümü: <a href="Miknatis_Sudoku_Etkinlik.pdf">PDF etkinlik sayfaları</a> (10 bulmaca ve cevap anahtarı).</p>
+  </div>
+  <div>
+    <h2>Araçlar ne gösterir?</h2>
+    <table class="t" id="ttab"></table>
+    <p class="note">Mıknatısın iki ucu birlikte N, S ve demiri kesin ayırır. Bakır ile alüminyuma ise ne mıknatıs ne demir tepki verir. Sudoku mantığı ikisini tek başına ayıramaz, bu yüzden 5x5'te terazi var: aynı boydaki bakır, alüminyumdan yaklaşık 3 kat ağırdır.</p>
+  </div>
+  <div>
+    <h2>Puanlama</h2>
+    <table class="t">
+      <tr><td>Doğru tespit</td><td class="h">+20</td></tr>
+      <tr><td>Yanlış tespit</td><td class="h">−5</td></tr>
+      <tr><td>Her test (aracı kareye koymak)</td><td class="h">−10</td></tr>
+      <tr><td>Bütün kareler doğruysa</td><td class="h">+10</td></tr>
+      <tr><td>Taş koymak, değiştirmek</td><td class="h">0</td></tr>
+    </table>
+    <p class="note">Par, bilgisayarın bu bulmacayı çözerken kullandığı test sayısıdır. Bilgisayar tahmin etmez, her adımda en çok bilgi veren testi seçer. Par'da ya da altında bitirip hepsini doğru bulursan 3 yıldız, par+2'ye kadar 2 yıldız, hepsi doğruysa en az 1 yıldız. Açık gelen ipucu kareleri puana katılmaz.</p>
+  </div>
+</section>
+<script>
+{
+const EL={N:{ad:'N kutbu',c:'#d42a2a'},S:{ad:'S kutbu',c:'#1f5fc4'},Fe:{ad:'Demir',c:'#4a4f55'},Cu:{ad:'Bakır',c:'#c06a2c'},Al:{ad:'Alüminyum',c:'#c3cbd2'}};
+const CFG={
+  4:{els:['N','S','Fe','Cu'],reg:['AABB','AABB','CCDD','CCDD'],giv:{kolay:4,orta:2,zor:0},tools:['N','S','Fe']},
+  5:{els:['N','S','Fe','Cu','Al'],reg:['AABBB','AABBC','ADDCC','DDECC','DEEEE'],giv:{kolay:5,orta:3,zor:0},tools:['N','S','Fe','T']}};
+const TOOLS={
+  N:{ad:'Mıknatıs N ucu',k:'N ile',r:{N:'iter',S:'çeker',Fe:'çeker',Cu:'yok',Al:'yok'},
+     svg:'<svg viewBox="0 0 30 30"><rect x="2" y="10" width="13" height="10" rx="2" fill="#d42a2a"/><rect x="15" y="10" width="13" height="10" rx="2" fill="#1f5fc4"/><text x="8.5" y="18.5" font-size="8" fill="#fff" text-anchor="middle" font-weight="700">N</text></svg>'},
+  S:{ad:'Mıknatıs S ucu',k:'S ile',r:{N:'çeker',S:'iter',Fe:'çeker',Cu:'yok',Al:'yok'},
+     svg:'<svg viewBox="0 0 30 30"><rect x="2" y="10" width="13" height="10" rx="2" fill="#1f5fc4"/><rect x="15" y="10" width="13" height="10" rx="2" fill="#d42a2a"/><text x="8.5" y="18.5" font-size="8" fill="#fff" text-anchor="middle" font-weight="700">S</text></svg>'},
+  Fe:{ad:'Demir çivi',k:'Çivi ile',r:{N:'çeker',S:'çeker',Fe:'yok',Cu:'yok',Al:'yok'},
+     svg:'<svg viewBox="0 0 30 30"><rect x="5" y="5" width="12" height="4" rx="1" fill="#6b7279"/><path d="M9 9h4v13l-2 5-2-5z" fill="#4a4f55"/></svg>'},
+  T:{ad:'Terazi',k:'Terazi:',r:{N:'ağır',S:'ağır',Fe:'ağır',Cu:'ağır',Al:'hafif'},
+     svg:'<svg viewBox="0 0 30 30"><path d="M15 5v19M6 9h18" stroke="#6b7279" stroke-width="2"/><path d="M2 16l4-7 4 7zM20 16l4-7 4 7z" fill="#c06a2c"/><rect x="10" y="24" width="10" height="3" rx="1" fill="#6b7279"/></svg>'}};
+const $=id=>document.getElementById(id);
+const cache={};
+function grids(n){
+  if(cache[n])return cache[n];
+  const reg=CFG[n].reg.map(r=>[...r]),out=[],g=Array(n*n).fill(-1);
+  const ok=(k,v)=>{const r=k/n|0,c=k%n;for(let i=0;i<k;i++){const ri=i/n|0,ci=i%n;if(g[i]===v&&(ri===r||ci===c||reg[ri][ci]===reg[r][c]))return false}return true};
+  const rec=k=>{if(k===n*n){out.push(g.slice());return}for(let v=0;v<n;v++)if(ok(k,v)){g[k]=v;rec(k+1);g[k]=-1}};
+  rec(0);return cache[n]=out;
+}
+function greedyPar(n,sol,givens){
+  const els=CFG[n].els,tl=CFG[n].tools;
+  let cand=grids(n).filter(g=>givens.every(c=>g[c]===sol[c]));let t=0;
+  while(true){
+    let best=null;
+    for(let c=0;c<n*n;c++){
+      if(new Set(cand.map(g=>g[c])).size<2)continue;
+      for(const k of tl){const cnt={};for(const g of cand){const o=TOOLS[k].r[els[g[c]]];cnt[o]=(cnt[o]||0)+1}
+        const vs=Object.values(cnt);if(vs.length<2)continue;
+        const H=-vs.reduce((a,v)=>a+v/cand.length*Math.log2(v/cand.length),0);
+        if(!best||H>best[0]+1e-9)best=[H,c,k]}
+    }
+    if(!best)return t;
+    const [,c,k]=best;t++;const want=TOOLS[k].r[els[sol[c]]];
+    cand=cand.filter(g=>TOOLS[k].r[els[g[c]]]===want);
+  }
+}
+let st={n:4,lv:'orta'};
+try{const s=JSON.parse(localStorage.getItem('mszAyar')||'{}');if(CFG[s.n])st.n=s.n;if(s.lv)st.lv=s.lv}catch(e){}
+let G;
+function yeni(){
+  const n=st.n,all=grids(n),sol=all[Math.random()*all.length|0];
+  const idx=[...Array(n*n).keys()].sort(()=>Math.random()-.5),givens=idx.slice(0,CFG[n].giv[st.lv]);
+  G={n,sol,givens:new Set(givens),marks:Array(n*n).fill(null),tests:Array.from({length:n*n},()=>({})),count:0,sel:(G&&G.sel&&!(n===4&&/T|Al/.test(G.sel)))?G.sel:'t:N',done:false,
+     par:greedyPar(n,sol,givens)};
+  try{localStorage.setItem('mszAyar',JSON.stringify({n:st.n,lv:st.lv}))}catch(e){}
+  say(st.lv==='zor'?'Hiç ipucu yok. İlk testi akıllıca seç.':'Gri kareler açık ipucu. Önce mantıkla neleri çıkarabildiğine bak.');
+  $('res').innerHTML='';draw();
+}
+function say(t){$('msg').textContent=t}
+function disc(e){return `<span class="disc ${e}" style="background:${EL[e].c}">${e}</span>`}
+function score(){
+  let s=-10*G.count,right=0,total=0;
+  G.marks.forEach((m,i)=>{if(G.givens.has(i))return;total++;if(m===null)return;if(m===CFG[G.n].els[G.sol[i]]){s+=20;right++}else s-=5});
+  const all=right===total;if(all)s+=10;return {s,right,total,all};
+}
+function draw(){
+  const n=G.n,reg=CFG[n].reg,els=CFG[n].els,b=$('board');
+  b.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;b.style.gridTemplateRows=`repeat(${n},minmax(0,1fr))`;
+  let h='';
+  for(let i=0;i<n*n;i++){
+    const r=i/n|0,c=i%n,R=reg[r][c];
+    const bw=(x)=>x?'4px':'1px';
+    const st2=`border-width:${bw(r===0||reg[r-1][c]!==R)} ${bw(c===n-1||reg[r][c+1]!==R)} ${bw(r===n-1||reg[r+1][c]!==R)} ${bw(c===0||reg[r][c-1]!==R)}`;
+    const giv=G.givens.has(i),truth=els[G.sol[i]],m=giv?truth:G.marks[i];
+    let cls='cell'+(giv?' given':'');
+    if(G.done&&!giv)cls+=G.marks[i]===truth?' right':' wrong';
+    const chips=Object.entries(G.tests[i]).map(([k,o])=>`<span class="chip">${TOOLS[k].k} ${o}</span>`).join('');
+    let inner=m?disc(m):'';
+    if(G.done&&!giv&&G.marks[i]!==truth)inner+=`<span class="mark" style="color:${EL[truth].c}">→${truth}</span>`;
+    h+=`<button class="${cls}" style="${st2}" data-i="${i}" aria-label="Satır ${r+1}, sütun ${c+1}${m?', '+EL[m].ad:''}">${inner}<span class="chips">${chips}</span></button>`;
+  }
+  b.innerHTML=h;
+  $('tools').innerHTML=CFG[n].tools.map(k=>`<button class="pick" data-s="t:${k}" aria-pressed="${G.sel==='t:'+k}">${TOOLS[k].svg}${TOOLS[k].ad}</button>`).join('');
+  $('pieces').innerHTML=els.map(e=>`<button class="pick" data-s="p:${e}" aria-pressed="${G.sel==='p:'+e}">${disc(e)}${EL[e].ad}</button>`).join('')+
+    `<button class="pick" data-s="p:sil" aria-pressed="${G.sel==='p:sil'}"><span class="disc" style="background:transparent;color:var(--mut);box-shadow:inset 0 0 0 2px var(--line)">×</span>Sil</button>`;
+  $('sT').textContent=G.count;$('sP').textContent=G.par;$('sS').textContent=score().s;
+  document.querySelectorAll('#szSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v==st.n));
+  document.querySelectorAll('#lvSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===st.lv));
+  $('ttab').innerHTML='<tr><th></th>'+CFG[n].tools.map(k=>`<th>${TOOLS[k].ad}</th>`).join('')+'</tr>'+
+    els.map(e=>`<tr><td class="h" style="color:${EL[e].c}">${EL[e].ad}</td>`+CFG[n].tools.map(k=>`<td>${TOOLS[k].r[e]}</td>`).join('')+'</tr>').join('');
+}
+function cellClick(i){
+  if(G.done){say('Bu bulmaca bitti. Yeni bulmaca başlat.');return}
+  if(G.givens.has(i)){say('Bu kare açık ipucu, test etmene gerek yok.');return}
+  const [kind,v]=G.sel.split(':');
+  if(kind==='t'){
+    if(G.tests[i][v]){say('Bu kareyi bu araçla zaten test ettin, sonuç değişmez.');return}
+    const o=TOOLS[v].r[CFG[G.n].els[G.sol[i]]];G.tests[i][v]=o;G.count++;
+    say(`${TOOLS[v].ad} → ${o}. (−10)`);
+  }else{
+    G.marks[i]=v==='sil'||G.marks[i]===v?null:v;
+  }
+  draw();const el=document.querySelector(`.cell[data-i="${i}"]`);if(el){el.classList.add('pop');el.focus()}
+}
+function bitir(){
+  if(G.done)return;
+  const empty=G.marks.filter((m,i)=>m===null&&!G.givens.has(i)).length;
+  if(empty&&$('endB').dataset.sure!=='1'){$('endB').dataset.sure='1';$('endB').textContent=`${empty} kare boş. Yine de bitir`;return}
+  G.done=true;const r=score();
+  let stars=0;if(r.all)stars=G.count<=G.par?3:G.count<=G.par+2?2:1;
+  const tam=20*r.total+10;
+  $('res').innerHTML=`<p class="stars" aria-label="${stars} yıldız">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</p><table>
+   <tr><td>Doğru tespit</td><td>${r.right} / ${r.total}</td></tr>
+   <tr><td>Test sayısı (par ${G.par})</td><td>${G.count}</td></tr>
+   <tr><td>Puan</td><td><b>${r.s}</b> / ${tam - 10*G.par} beklenen en iyi</td></tr></table>`;
+  say(r.all?(G.count<=G.par?'Hepsi doğru ve bilgisayar kadar az test! Harika mantık.':'Hepsi doğru. Daha az testle de bulunabilirdi, sudoku kuralını daha çok kullan.'):'Kırmızı çerçeveli karelerde yanılmışsın; okun yanındaki doğru malzeme.');
+  $('endB').dataset.sure='';$('endB').textContent='Bitir ve puanla';draw();
+}
+$('board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)cellClick(+c.dataset.i)});
+document.querySelector('.side').addEventListener('click',e=>{const p=e.target.closest('.pick');if(p){G.sel=p.dataset.s;draw()}});
+$('szSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.n=+b.dataset.v;yeni()}});
+$('lvSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.lv=b.dataset.v;yeni()}});
+$('newB').addEventListener('click',yeni);
+$('endB').addEventListener('click',bitir);
+yeni();
+}
+</script>
+</body>
+</html>
